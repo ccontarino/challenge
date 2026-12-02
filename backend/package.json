@@ -1,0 +1,33 @@
+{
+  "name": "fogon-cocina-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "migrate": "tsx src/db/migrate.ts",
+    "seed": "tsx src/db/seed.ts",
+    "api": "tsx src/api/main.ts",
+    "worker": "tsx src/workers/worker-main.ts",
+    "monitor": "tsx src/workers/monitor-main.ts",
+    "fleet": "tsx src/sim/fleet.ts",
+    "sim": "tsx src/sim/simulator.ts",
+    "demo": "tsx src/chaos/demo.ts",
+    "chaos": "tsx src/chaos/chaos.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "fastify": "^4.28.1",
+    "ioredis": "^5.4.1",
+    "pg": "^8.12.0",
+    "tsx": "^4.19.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.5.0",
+    "@types/pg": "^8.11.8",
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  }
+}
