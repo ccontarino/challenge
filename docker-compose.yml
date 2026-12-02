@@ -79,5 +79,18 @@ services:
       - ./docker-compose.yml:/repo/docker-compose.yml:ro
     depends_on: { api: { condition: service_healthy } }
 
+  # Pruebas de punta a punta en Chromium (Playwright). No arranca con "up".
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.49.1-noble
+    profiles: ["tools"]
+    working_dir: /e2e
+    environment: { BASE_URL: "http://api:3000", CI: "1" }
+    volumes:
+      - ./e2e:/e2e
+      - e2e_modules:/e2e/node_modules
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx playwright test"]
+    depends_on: { api: { condition: service_healthy } }
+
 volumes:
   pgdata:
+  e2e_modules:

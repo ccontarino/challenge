@@ -13,5 +13,5 @@ Se le pasó el PDF del enunciado con la instrucción de resolver la prueba compl
 ## Cómo se trabajó
 1. Reglas puras primero (orden, tienda, horario, monitor) con sus pruebas, antes de cualquier endpoint.
 2. Cada falla del enunciado se convirtió en un escenario ejecutable de `make chaos` y se corrió contra el sistema real, no solo contra pruebas unitarias.
-3. La terminal se revisó con capturas de un navegador real y con `scripts/e2e_browser.py`.
+3. La terminal y la consola se revisaron con capturas de un navegador real y quedaron cubiertas por las pruebas de punta a punta de `e2e/` (Playwright).
 4. Las instrucciones permanentes quedaron en `CLAUDE.md`.

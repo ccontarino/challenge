@@ -1,5 +1,5 @@
 .PHONY: up down reset logs ps test demo chaos chaos-full seed sim e2e \
-        local-up local-down test-local demo-local chaos-local
+        local-up local-down test-local demo-local chaos-local e2e-local
 
 TOOLS = docker compose run --rm tools
 
@@ -38,8 +38,8 @@ chaos-full:    ## Igual, con el monitor detenido 10 min como pide el enunciado
 sim:           ## Ej.: make sim ARGS="--store AR-001 --orders 20 --dup 10 --burst"
 	$(TOOLS) node --import tsx src/sim/simulator.ts --api http://api:3000 $(ARGS)
 
-e2e:           ## Prueba en navegador real (necesita Chrome y playwright en el host)
-	python3 scripts/e2e_browser.py
+e2e:           ## 13 pruebas de punta a punta en Chromium (Playwright, en contenedor; ~2 min)
+	docker compose run --rm e2e
 
 ## Sin Docker (Postgres y Redis nativos) ───────────────────────────────────
 local-up:
@@ -56,6 +56,9 @@ test-local:
 
 demo-local:
 	cd backend && npm run demo
+
+e2e-local:     ## Igual, con Playwright en el host (E2E_OFFLINE_S=10 para acortar el corte de red)
+	cd e2e && npm ci && npx playwright install chromium && npx playwright test
 
 chaos-local:
 	cd backend && CHAOS_CTL=local npm run chaos -- $(if $(ONLY),--only $(ONLY))

@@ -1,0 +1,7 @@
+{
+  "name": "fogon-cocina-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "playwright test" },
+  "devDependencies": { "@playwright/test": "1.49.1", "@types/node": "^22.5.0" }
+}

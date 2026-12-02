@@ -15,7 +15,7 @@ Prueba técnica Full Stack Senior de Fogón, Escenario B: Cocina en Línea. El e
 ## Cómo verificar un cambio
 1. `make test-local` (o `make test`).
 2. Si toca ingesta, acciones, presencia o monitor: `make chaos-local ONLY=<n>` para la falla afectada.
-3. Si toca la terminal: `make e2e` y mirar capturas.
+3. Si toca la terminal o la consola: `make e2e` (o `make e2e-local`) y mirar el reporte.
 4. No dar algo por hecho sin haberlo corrido.
 
 ## Lo que no se delega

@@ -63,7 +63,7 @@ Procesos: `api` (HTTP, SSE, vigilante del monitor), `worker` (vencimientos), `mo
 | Evento repetido N veces | `inbox` PK | aplica una vez; responde `duplicate_event` | 1 |
 | Cancelación antes que creación | fila sin `has_creation` | lápida cancelada; la creación completa datos y nunca pasa por `new` (no suena) | 2 |
 | Dos pestañas o dispositivos aceptan | `SELECT … FOR UPDATE` + regla de destino | una aplica, la otra recibe 200 con la orden aceptada y un aviso amable | 3 |
-| Terminal sin red | evento `offline`, error de `fetch`, 25 s sin ping | franja roja con cronómetro, botones deshabilitados; al volver: foto + flujo desde el cursor, sin duplicados | 4 (y `make e2e` en navegador) |
+| Terminal sin red | evento `offline`, error de `fetch`, 25 s sin ping | franja roja con cronómetro, botones deshabilitados; al volver: foto + flujo desde el cursor, sin duplicados | 4 y `make e2e` |
 | Redis caído | error al leer | **falla cerrado**: no avisa ni pausa; alerta crítica; las órdenes siguen; la alarma **falla abierto** | 5 |
 | Redis responde pero nadie escribe | la señal más fresca de toda la flota es vieja | igual que arriba (incidente "error al guardar la señal") | prueba unitaria |
 | Silencio masivo en un país | silenciosas + pausadas > Y % | freno: ninguna pausa más, alerta, bitácora "retenida por el freno" en cada tienda | 6 |

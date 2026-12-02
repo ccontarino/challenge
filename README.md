@@ -29,9 +29,21 @@ Los umbrales vienen cortos para la demo: aviso a los 20 s de silencio, pausa a l
 | `make chaos ONLY=1,3` | solo algunas | |
 | `make chaos-full` | igual, con el monitor detenido 10 minutos (por defecto, 60 s) | ~15 min |
 | `make sim ARGS="--store AR-001 --orders 20 --dup 10 --burst"` | simulador con parámetros (ver `backend/src/sim/simulator.ts`) | |
-| `make e2e` | opcional: navegador real con Playwright; dos pestañas, una alarma, aceptar a la vez, 60 s sin red | ~1,5 min |
+| `make e2e` | 13 pruebas de punta a punta en Chromium con Playwright (ver abajo) | ~2 min |
 
 `make chaos` corre en el contenedor `tools`, que usa el socket de Docker para detener y arrancar `redis` y `monitor`.
+
+### Pruebas de punta a punta (`e2e/`)
+
+Playwright maneja la terminal y la consola en un Chromium real contra el sistema levantado. `make e2e` corre en el contenedor oficial de Playwright; `make e2e-local` usa Playwright en el host. El reporte HTML queda en `e2e/report/`.
+
+| Archivo | Qué recorre |
+|---|---|
+| `terminal.spec.ts` | orden nueva que aparece sola y pasa por aceptada (con tiempo de cocina), lista y entregada; rechazo con motivo; autoaceptación; cancelación que llega antes que la creación (nunca aparece); cancelación de una orden nueva |
+| `multitab.spec.ts` | dos pestañas: suena una sola y la otra dice dónde suena; al cerrar la que suena, la otra toma la alarma; aceptar a la vez en las dos, sin error |
+| `offline.spec.ts` | 60 s sin red: franja con cronómetro y botones deshabilitados; al volver llegan las órdenes del corte, sin duplicados, y la cancelación se aplica |
+| `audio.spec.ts` | navegador con audio bloqueado: franja de aviso, parpadeo y título con contador; un toque la activa |
+| `store.spec.ts` | la cocina pausa y reabre, y la consola muestra quién y por qué; operaciones suspende, la cocina no puede levantarla (403) y operaciones la levanta; una terminal que toca otra tienda recibe 403 y el intento queda en la bitácora |
 
 Sin Docker (Postgres 16 y Redis nativos): `make local-up`, `make test-local`, `make demo-local`, `make chaos-local`.
 
