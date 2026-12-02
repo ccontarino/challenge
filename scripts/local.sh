@@ -12,14 +12,17 @@ cmd="${1:-}"; svc="${2:-}"
 start() {
   local s="$1"
   if [[ -f "$RUN/$s.pid" ]] && kill -0 "$(cat "$RUN/$s.pid")" 2>/dev/null; then echo "$s ya corre"; return; fi
-  (cd "$ROOT/backend" && nohup npx tsx "src/$(entry "$s")" >"$RUN/$s.log" 2>&1 & echo $! >"$RUN/$s.pid")
+  # Un solo proceso node por servicio (sin npx en el medio) para poder detenerlo por su pid.
+  (cd "$ROOT/backend" && exec nohup node --import tsx "src/$(entry "$s")" >"$RUN/$s.log" 2>&1) &
+  echo $! >"$RUN/$s.pid"
   echo "$s iniciado (log: .run/$s.log)"
 }
 stop() {
   local s="$1"
   if [[ -f "$RUN/$s.pid" ]]; then
     local pid; pid="$(cat "$RUN/$s.pid")"
-    pkill -TERM -P "$pid" 2>/dev/null || true; kill -TERM "$pid" 2>/dev/null || true
+    kill -TERM "$pid" 2>/dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 0.3; done
     rm -f "$RUN/$s.pid"; echo "$s detenido"
   fi
 }

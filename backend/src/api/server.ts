@@ -1,4 +1,7 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import fastifyStatic from '@fastify/static';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { pool } from '../lib/db.js';
@@ -270,6 +273,11 @@ export function buildServer(deps: { redis: Redis; hub: FeedHub }) {
     log('info', 'monitor_config_changed', { scope: req.params.scope, value: v.data, by: req.principal!.sub });
     return { ok: true };
   });
+
+  // El frontend compilado se sirve desde el mismo origen: sin CORS y una
+  // sola cosa que levantar.
+  const staticDir = resolve(process.env.STATIC_DIR ?? '../frontend/dist');
+  if (existsSync(staticDir)) app.register(fastifyStatic, { root: staticDir });
 
   return app;
 }
