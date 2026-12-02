@@ -1,0 +1,77 @@
+cd backend && CHAOS_CTL=local npm run chaos -- 
+
+> fogon-cocina-backend@0.1.0 chaos
+> tsx src/chaos/chaos.ts
+
+make chaos contra http://localhost:3000 (control: local)
+
+▶ Falla 1: ráfaga con cada evento repetido 10 veces
+     0 s  envío 200 eventos concurrentes (20 órdenes × 10)
+     2 s  ok    la ingesta creó 20 órdenes de 200 entregas (esperado 20; el resto, duplicados)
+     2 s  ok    hay 20 órdenes en la base
+     2 s  ok    cada orden produjo un solo cambio en el feed de la tienda
+     2 s  ok    la terminal muestra 20 órdenes, una por evento
+
+▶ Falla 2: la cancelación llega antes que la creación
+     4 s  ok    ingesta: cancel_tombstone, luego created_after_cancel
+     4 s  ok    la orden terminó cancelled
+     4 s  ok    nunca estuvo en "nueva": la alarma no suena (la terminal solo suena con órdenes nuevas)
+
+▶ Falla 3: dos pestañas aceptan la misma orden a la vez
+     4 s  respuestas: 200 applied=true / 200 applied=false
+     4 s  ok    las dos reciben 200, ninguna un error
+     4 s  ok    exactamente una aplicó la aceptación
+     4 s  ok    la otra ve la orden aceptada: "La orden ya está aceptada."
+     4 s  ok    un solo cambio a "aceptada" en el feed
+
+▶ Falla 4: la terminal pierde la red 60 s
+     5 s  corto la conexión de la terminal
+    65 s  vuelve la red: la terminal reconecta (foto + flujo desde el cursor)
+    66 s  ok    las 5 órdenes que entraron sin red están en el tablero
+    66 s  ok    sin duplicados en el tablero
+    66 s  ok    la cancelación ocurrida durante el corte se refleja
+    66 s  ok    el tablero coincide con la base orden por orden (6 órdenes)
+
+▶ Falla 5: se cae el almacén de señales de presencia
+    66 s  $ ../scripts/local-ctl.sh stop redis
+    71 s  ok    el monitor emitió la alerta "no puedo leer las señales"
+    71 s  espero 50 s con Redis caído (más que el umbral de pausa de 40 s)
+   121 s  ok    el monitor no avisó ni pausó a ninguna tienda (0 acciones)
+   121 s  ok    las órdenes siguen funcionando (Postgres ok)
+   121 s  $ ../scripts/local-ctl.sh start redis
+   126 s  ok    al volver Redis la alerta se cierra sola
+   131 s  ok    tampoco hubo pausas al volver
+
+▶ Falla 6: el 40 % de las tiendas de un país queda en silencio a la vez
+   131 s  silencio 8 de 20 tiendas abiertas de CO
+   151 s  ok    el freno se activó y emitió la alerta BRAKE_ENGAGED:CO
+   186 s  ok    ninguna pausa automática (0)
+   186 s  ok    la bitácora de cada tienda dice que su pausa quedó retenida por el freno (8/8)
+   191 s  ok    al volver las señales el freno se libera solo
+
+▶ Falla 7: el monitor se detiene 60 s
+   191 s  silencio MX-009 y espero a que el monitor la avise
+   211 s  $ ../scripts/local-ctl.sh stop monitor
+   232 s  ok    el vigilante detectó al monitor detenido a los 19 s y alertó
+   273 s  la tienda lleva ~80 s en silencio, avisada antes del corte: sin protección se pausaría en la primera pasada
+   273 s  $ ../scripts/local-ctl.sh start monitor
+   285 s  ok    en las primeras pasadas tras volver no pausó: no hay acciones atrasadas
+   285 s  ok    renovó el aviso y vuelve a contar la gracia: "Sigue en silencio; se renueva el aviso porque el monitor estuvo detenido y no observó el período de gracia"
+   285 s  ok    la alerta MONITOR_STALE se cerró
+   299 s  ok    cumplida la gracia observada, la pausa ocurre (el monitor sigue haciendo su trabajo)
+   309 s  ok    al volver la señal se reactivó sola
+
+▶ Falla 8: una tienda cerrada por horario queda en silencio
+   309 s  AR-020: cerrada por horario, última señal 2026-12-02T18:04:52.431Z, 309 s callada
+   309 s  ok    la tienda está cerrada según su horario
+   309 s  ok    no recibió aviso ni pausa
+
+Resumen
+  PASA   1. ráfaga con cada evento repetido 10 veces  (2 s)
+  PASA   2. la cancelación llega antes que la creación  (2 s)
+  PASA   3. dos pestañas aceptan la misma orden a la vez  (0 s)
+  PASA   4. la terminal pierde la red 60 s  (62 s)
+  PASA   5. se cae el almacén de señales de presencia  (65 s)
+  PASA   6. el 40 % de las tiendas de un país queda en silencio a la vez  (60 s)
+  PASA   7. el monitor se detiene 60 s  (117 s)
+  PASA   8. una tienda cerrada por horario queda en silencio  (0 s)

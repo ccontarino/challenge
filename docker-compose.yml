@@ -1,0 +1,83 @@
+name: fogon
+
+x-app: &app
+  build: { context: ., target: app }
+  image: fogon-app
+  restart: unless-stopped
+  environment: &env
+    DATABASE_URL: postgres://fogon:fogon@db:5432/fogon
+    REDIS_URL: redis://redis:6379
+    API_URL: http://api:3000
+    TOKEN_SECRET: solo-para-pruebas-no-usar-en-produccion
+    ORDER_EXPIRE_S: "90"
+    MONITOR_INTERVAL_MS: "5000"
+    MONITOR_STALE_AFTER_MS: "20000"
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: fogon, POSTGRES_PASSWORD: fogon, POSTGRES_DB: fogon }
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "fogon"], interval: 2s, timeout: 3s, retries: 30 }
+    volumes: [pgdata:/var/lib/postgresql/data]
+
+  # Almacén de señales de presencia. Sin persistencia a disco: una señal
+  # perdida se repone en 5 s, y al arrancar vacío el monitor no pausa a
+  # nadie (ve la tubería sin datos y falla cerrado).
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 2s, timeout: 3s, retries: 30 }
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["sh", "-c", "node --import tsx src/db/migrate.ts && node --import tsx src/db/seed.ts --if-empty"]
+    depends_on: { db: { condition: service_healthy } }
+
+  api:
+    <<: *app
+    ports: ["3000:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    <<: *app
+    command: ["node", "--import", "tsx", "src/workers/worker-main.ts"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  monitor:
+    <<: *app
+    command: ["node", "--import", "tsx", "src/workers/monitor-main.ts"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  # Hace de terminal de todas las tiendas sembradas (señal de presencia cada 5 s).
+  fleet:
+    <<: *app
+    command: ["node", "--import", "tsx", "src/sim/fleet.ts"]
+    depends_on: { api: { condition: service_healthy } }
+
+  # Herramientas: pruebas, demo y chaos. No arranca con "up".
+  tools:
+    <<: *app
+    build: { context: ., target: tools }
+    image: fogon-tools
+    restart: "no"
+    profiles: ["tools"]
+    environment:
+      <<: *env
+      CHAOS_CTL: docker
+      CHAOS_ROOT: /repo
+      COMPOSE_PROJECT_NAME: fogon
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./docker-compose.yml:/repo/docker-compose.yml:ro
+    depends_on: { api: { condition: service_healthy } }
+
+volumes:
+  pgdata:

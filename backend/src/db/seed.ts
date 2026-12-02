@@ -24,6 +24,11 @@ export const DEMO_STORE = 'AR-001';
 export const CLOSED_STORE = 'AR-020';
 
 async function main() {
+  // --if-empty: lo usa docker compose al arrancar; no pisa datos existentes.
+  if (process.argv.includes('--if-empty')) {
+    const { rows } = await pool.query('SELECT count(*)::int AS n FROM stores');
+    if (rows[0].n > 0) { console.log('ya hay datos sembrados; no se tocan'); await pool.end(); return; }
+  }
   await pool.query(`TRUNCATE store_feed, inbox, orders, store_timeline, alerts, monitor_config, sim_silenced, stores, countries RESTART IDENTITY CASCADE`);
   await pool.query(`UPDATE monitor_state SET instance_id = NULL, up_since = NULL, last_pass_at = NULL, last_success_at = NULL, last_pass = NULL`);
 

@@ -132,3 +132,37 @@ describe('configuración de umbrales', () => {
     expect(forCountry('AR').brakePct).toBe(30);
   });
 });
+
+describe('monitor: freno contra pausas en cámara lenta', () => {
+  it('las tiendas ya pausadas cuentan: 5 pausadas + 3 nuevas de 20 (40 %) frena', () => {
+    const ok = fleet(12);
+    const already = Array.from({ length: 5 }, (_, i) => store(`P${i}`, { status: 'auto_paused', lastSeenMs: T - 90_000 }));
+    const fresh = Array.from({ length: 3 }, (_, i) => store(`Q${i}`, { lastSeenMs: T - 60_000, warnedAt: new Date(T - 30_000) }));
+    const r = run([...ok, ...already, ...fresh]);
+    expect(r.actions.filter((a) => a.type === 'auto_pause')).toEqual([]);
+    expect(r.alerts.map((a) => a.key)).toContain('BRAKE_ENGAGED:AR');
+  });
+
+  it('una pausa aislada con otra ya pausada en un país grande pasa', () => {
+    const r = run([...fleet(18), store('P', { status: 'auto_paused', lastSeenMs: T - 90_000 }), store('Q', { lastSeenMs: T - 60_000, warnedAt: new Date(T - 30_000) })]);
+    expect(types(r, 'Q')).toEqual(['auto_pause']);
+  });
+});
+
+describe('monitor: freno anticipado', () => {
+  it('frena aunque esta pasada solo tenga 2 candidatas, si hay 8 de 20 en silencio', () => {
+    const ok = fleet(12);
+    const ready = Array.from({ length: 2 }, (_, i) => store(`R${i}`, { lastSeenMs: T - 60_000, warnedAt: new Date(T - 30_000) }));
+    const coming = Array.from({ length: 6 }, (_, i) => store(`C${i}`, { lastSeenMs: T - 60_000, warnedAt: new Date(T - 19_000) }));
+    const r = run([...ok, ...ready, ...coming]);
+    expect(r.actions.filter((a) => a.type === 'auto_pause')).toEqual([]);
+    expect(r.actions.filter((a) => a.type === 'brake_held')).toHaveLength(2);
+  });
+
+  it('con silencio masivo pero sin candidatas todavía, ya alerta', () => {
+    const silent = Array.from({ length: 8 }, (_, i) => store(`S${i}`, { lastSeenMs: T - 25_000 }));
+    const r = run([...fleet(12), ...silent]);
+    expect(r.alerts.map((a) => a.key)).toContain('BRAKE_ENGAGED:AR');
+    expect(r.actions.filter((a) => a.type === 'warn')).toHaveLength(8); // los avisos siguen: son visibilidad, no castigo
+  });
+});

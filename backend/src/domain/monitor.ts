@@ -109,6 +109,7 @@ export function decideMonitorPass(input: MonitorInput): MonitorResult {
   // 2. Decisión por tienda.
   const actions: MonitorAction[] = [];
   const pauseCandidates = new Map<string, MonitorAction[]>(); // por país
+  const silentByCountry = new Map<string, number>();           // abiertas, activas y en silencio
 
   for (const s of stores) {
     const t = input.thresholds(s.country);
@@ -142,6 +143,7 @@ export function decideMonitorPass(input: MonitorInput): MonitorResult {
     }
 
     // Abierta, activa y en silencio.
+    silentByCountry.set(s.country, (silentByCountry.get(s.country) ?? 0) + 1);
     // Un aviso emitido antes de que arrancara este proceso no cuenta como
     // período de gracia observado: si el monitor estuvo caído, no sabe qué pasó
     // en el hueco. Se vuelve a avisar y la gracia corre de nuevo.
@@ -160,21 +162,31 @@ export function decideMonitorPass(input: MonitorInput): MonitorResult {
   }
 
   // 3. Freno de seguridad por país.
+  // La pregunta no es "¿cuántas pausaría en esta pasada?" sino "¿cuántas
+  // terminarían pausadas si sigo?": las que ya están en pausa automática más
+  // todas las que hoy están en silencio y van camino a la pausa. Así una
+  // caída masiva frena antes de la primera pausa, aunque los avisos se
+  // repartan entre pasadas por unos milisegundos.
   const alerts: MonitorAlert[] = [];
   const braked: string[] = [];
-  for (const [country, list] of pauseCandidates) {
+  const countries = new Set([...pauseCandidates.keys(), ...silentByCountry.keys()]);
+  for (const country of countries) {
+    const list = pauseCandidates.get(country) ?? [];
     const t = input.thresholds(country);
-    const openActive = watched.filter((s) => s.country === country).length;
-    const pct = openActive === 0 ? 100 : (list.length / openActive) * 100;
-    if (list.length >= t.brakeMinStores && pct > t.brakePct) {
+    const inCountry = stores.filter((s) => s.country === country && s.openNow);
+    const alreadyAuto = inCountry.filter((s) => s.status === 'auto_paused').length;
+    const base = inCountry.filter((s) => s.status === 'active' || s.status === 'auto_paused').length;
+    const wouldBe = alreadyAuto + (silentByCountry.get(country) ?? 0);
+    const pct = base === 0 ? 100 : (wouldBe / base) * 100;
+    if (wouldBe >= t.brakeMinStores && pct > t.brakePct) {
       braked.push(country);
       alerts.push({
         key: `BRAKE_ENGAGED:${country}`, severity: 'critical',
-        message: `Freno activado en ${country}: el monitor iba a pausar ${list.length} de ${openActive} tiendas abiertas (${pct.toFixed(0)} %, límite ${t.brakePct} %). No se pausó ninguna.`,
-        details: { country, wouldPause: list.length, openActive, pct: Math.round(pct), brakePct: t.brakePct },
+        message: `Freno activado en ${country}: ${wouldBe} de ${base} tiendas abiertas están en silencio o ya pausadas (${pct.toFixed(0)} %, límite ${t.brakePct} %). El monitor no pausa ninguna más hasta que baje.`,
+        details: { country, silentNow: silentByCountry.get(country) ?? 0, alreadyAutoPaused: alreadyAuto, openStores: base, pct: Math.round(pct), brakePct: t.brakePct },
       });
       for (const a of list) {
-        actions.push({ type: 'brake_held', storeId: a.storeId, evidence: { ...a.evidence, country, wouldPause: list.length, openActive, brakePct: t.brakePct } });
+        actions.push({ type: 'brake_held', storeId: a.storeId, evidence: { ...a.evidence, country, wouldPause: wouldBe, openActive: base, brakePct: t.brakePct } });
       }
     } else {
       actions.push(...list);
