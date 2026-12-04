@@ -2,7 +2,6 @@
 
 La terminal web con la que la cocina de un restaurante recibe y atiende órdenes en vivo, y el monitor que decide si una tienda sigue presente o hay que pausarla.
 
-> **Escenario elegido.** El enunciado dice que el evaluador indica el escenario; no recibí indicación, así que elegí el **B**. Es el de nivel alto y el que más pesa del lado del frontend (terminal en vivo, varias pestañas, reconexión, alarma), que es el foco del puesto. Decisión tomada y escrita, como pide el enunciado.
 
 ## Levantarlo
 
